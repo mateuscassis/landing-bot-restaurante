@@ -90,3 +90,6 @@ create policy "Admins update leads"
 on public.leads for update
 to authenticated
 using (exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'));
+
+grant select, insert on public.leads to service_role;
+grant select, update on public.leads to authenticated;

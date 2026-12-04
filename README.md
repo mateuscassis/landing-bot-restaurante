@@ -23,7 +23,7 @@ Configure as variáveis antes de testar o formulário ou o painel.
 ## Supabase
 
 1. Crie um projeto no Supabase.
-2. Execute a migration `supabase/migrations/202612040001_create_leads.sql`.
+2. Execute as migrations de `supabase/migrations/` em ordem crescente pelo SQL Editor.
 3. Configure Authentication com e-mail/senha.
 4. Crie o usuário administrativo no Supabase Auth.
 5. Insira na tabela `profiles` uma linha com o `id` do usuário e `role = 'admin'`.
