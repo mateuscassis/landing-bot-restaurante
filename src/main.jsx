@@ -1,11 +1,11 @@
-import "bootstrap/dist/css/bootstrap.min.css";
 import "./index.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import LandingPage from "./LandingPage";
+import AdminApp from "./Admin";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <LandingPage />
+    {window.location.pathname.startsWith("/admin") ? <AdminApp /> : <LandingPage />}
   </React.StrictMode>
 );

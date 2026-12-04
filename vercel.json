@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/admin/:path*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/api/leads",
+      "destination": "/api/leads"
+    },
+    {
       "source": "/webhook",
       "destination": "/api/webhook"
     },
