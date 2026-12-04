@@ -1,4 +1,5 @@
 const { createClient } = require("@supabase/supabase-js");
+const { randomUUID } = require("node:crypto");
 
 const text = (value, maxLength = 300) =>
   typeof value === "string" ? value.trim().replace(/\s+/g, " ").slice(0, maxLength) : "";
@@ -85,6 +86,8 @@ module.exports = async function handler(req, res) {
       utm_campaign: text(body.utmCampaign, 150) || null,
       utm_content: text(body.utmContent, 150) || null,
       utm_term: text(body.utmTerm, 150) || null,
+      fbclid: text(body.fbclid, 300) || null,
+      meta_event_id: randomUUID(),
       landing_page: text(body.landingPage, 250) || "/",
       privacy_notice_version: "1.0",
       privacy_acknowledged_at: new Date().toISOString(),
@@ -103,7 +106,7 @@ module.exports = async function handler(req, res) {
 
     const { error } = await supabase.from("leads").insert(lead).select("id").single();
     if (error) throw error;
-    return res.status(201).json({ ok: true });
+    return res.status(201).json({ ok: true, eventId: lead.meta_event_id });
   } catch (error) {
     console.error("Lead storage failed", error.code || "UNKNOWN");
     return res.status(500).json({ ok: false, error: "Não foi possível registrar sua solicitação." });

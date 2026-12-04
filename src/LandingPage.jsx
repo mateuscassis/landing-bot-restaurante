@@ -1,9 +1,13 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight, BarChart3, Bot, BriefcaseBusiness, CalendarDays,
   Check, ChevronDown, Code2, Database, Menu, ShieldCheck, Smartphone,
   Users, X, Zap
 } from "lucide-react";
+import {
+  captureCampaignAttribution, hasMarketingConsent, persistConsent, readConsent,
+  syncMetaPixel, trackContact, trackFormStart, trackLead, trackViewContent,
+} from "./lib/tracking";
 
 const solutions = [
   { name: "MCA Gestão", icon: BriefcaseBusiness, text: "Controle vendas, estoque, finanças, clientes e indicadores em um único sistema.", tags: ["Vendas", "Estoque", "Relatórios"] },
@@ -102,10 +106,11 @@ function InterfacePreview() {
   );
 }
 
-function LeadForm({ initialSolution = "", openNonce = 0, onClose }) {
+function LeadForm({ initialSolution = "", openNonce = 0, onClose, onOpenPrivacy }) {
   const [step, setStep] = useState(1);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
+  const formStarted = useRef(false);
   const [form, setForm] = useState({
     name: "", companyName: "", role: "", segment: "", phone: "", email: "",
     serviceInterest: initialSolution, problemDescription: "", currentProcess: "", existingSystem: "", estimatedUsers: "",
@@ -113,6 +118,7 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose }) {
   });
 
   useEffect(() => {
+    formStarted.current = false;
     if (openNonce > 0) setForm((current) => ({ ...current, serviceInterest: initialSolution }));
   }, [openNonce, initialSolution]);
 
@@ -142,22 +148,22 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose }) {
     }
     setStatus("loading");
     setError("");
-    const params = new URLSearchParams(window.location.search);
+    const attribution = hasMarketingConsent() ? captureCampaignAttribution() : {};
     try {
       const response = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
-          utmSource: params.get("utm_source") || "", utmMedium: params.get("utm_medium") || "",
-          utmCampaign: params.get("utm_campaign") || "", utmContent: params.get("utm_content") || "",
-          utmTerm: params.get("utm_term") || "", landingPage: window.location.pathname,
-          source: params.get("utm_source") ? "campaign" : "landing_page",
+          ...attribution,
+          landingPage: window.location.pathname,
+          source: attribution.utmSource || attribution.fbclid ? "campaign" : "landing_page",
         }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Não foi possível registrar sua solicitação.");
       setStatus("success");
+      if (payload.eventId) trackLead(payload.eventId);
     } catch (err) {
       setStatus("idle");
       setError(err.message);
@@ -176,7 +182,12 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose }) {
   }
 
   return (
-    <form className="lead-form" onSubmit={submit}>
+    <form className="lead-form" onSubmit={submit} onFocusCapture={() => {
+      if (!formStarted.current) {
+        formStarted.current = true;
+        trackFormStart();
+      }
+    }}>
       <div className="form-progress"><div style={{ width: `${step * 33.333}%` }} /><span>Etapa {step} de 3</span></div>
       {step === 1 && (
         <div className="form-step">
@@ -210,7 +221,7 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose }) {
             <label>Investimento previsto<select value={form.budgetRange} onChange={(e) => update("budgetRange", e.target.value)}><option value="">Selecione</option><option>Até R$ 1.000</option><option>R$ 1.000 a R$ 3.000</option><option>R$ 3.000 a R$ 5.000</option><option>R$ 5.000 a R$ 10.000</option><option>Acima de R$ 10.000</option><option>Ainda preciso de orientação</option></select></label>
             <label>Prazo pretendido<select value={form.expectedTimeline} onChange={(e) => update("expectedTimeline", e.target.value)}><option value="">Selecione</option><option>Imediatamente</option><option>Nos próximos 30 dias</option><option>Nos próximos 3 meses</option><option>Ainda estou pesquisando</option></select></label>
           </div>
-          <label className="privacy"><input type="checkbox" checked={form.privacy} onChange={(e) => update("privacy", e.target.checked)} /><span>Autorizo o uso destes dados para contato comercial pela MCA TECH. <a href="#politica">Política de privacidade</a>.</span></label>
+          <label className="privacy"><input type="checkbox" checked={form.privacy} onChange={(e) => update("privacy", e.target.checked)} /><span>Autorizo o uso destes dados para contato comercial pela MCA TECH. <button type="button" className="inline-policy" onClick={onOpenPrivacy}>Política de privacidade</button>.</span></label>
         </div>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -226,11 +237,56 @@ export default function LandingPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [solution, setSolution] = useState("");
   const [openNonce, setOpenNonce] = useState(0);
+  const [consent, setConsent] = useState(() => readConsent());
+  const [cookieSettingsOpen, setCookieSettingsOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [consentError, setConsentError] = useState("");
+  const [draftConsent, setDraftConsent] = useState({ analytics: false, marketing: false });
   const openQuote = (selected = "") => { setSolution(selected); setOpenNonce((n) => n + 1); setFormOpen(true); };
   useEffect(() => {
     document.body.classList.toggle("modal-open", formOpen);
     return () => document.body.classList.remove("modal-open");
   }, [formOpen]);
+  useEffect(() => {
+    if (!consent) return;
+    syncMetaPixel(consent);
+    if (consent.marketing) captureCampaignAttribution();
+  }, [consent]);
+  useEffect(() => {
+    if (!consent?.marketing) return undefined;
+    const cards = document.querySelectorAll("[data-meta-solution]");
+    if (!("IntersectionObserver" in window)) {
+      cards.forEach((card) => trackViewContent(card.getAttribute("data-meta-solution")));
+      return undefined;
+    }
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          trackViewContent(entry.target.getAttribute("data-meta-solution"));
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.5 });
+    cards.forEach((card) => observer.observe(card));
+    return () => observer.disconnect();
+  }, [consent?.marketing]);
+  const updateConsent = (nextConsent) => {
+    const normalized = { necessary: true, analytics: nextConsent.analytics === true, marketing: nextConsent.marketing === true };
+    try {
+      persistConsent(normalized);
+    } catch (error) {
+      setConsentError(error.message);
+      return;
+    }
+    setConsentError("");
+    setConsent({ ...normalized, updatedAt: new Date().toISOString() });
+    setDraftConsent({ analytics: normalized.analytics, marketing: normalized.marketing });
+    setCookieSettingsOpen(false);
+  };
+  const openCookieSettings = () => {
+    setDraftConsent({ analytics: consent?.analytics === true, marketing: consent?.marketing === true });
+    setCookieSettingsOpen(true);
+  };
 
   return (
     <div className="site">
@@ -269,7 +325,7 @@ export default function LandingPage() {
             <div className="solution-grid">
               {solutions.map((item) => {
                 const Icon = item.icon;
-                return <article className="solution-card" key={item.name}><div className="solution-icon"><Icon size={24} /></div><h3>{item.name}</h3><p>{item.text}</p><div className="solution-tags">{item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><button onClick={() => openQuote(item.name)}>Quero esta solução <ArrowRight size={16} /></button></article>;
+                return <article className="solution-card" data-meta-solution={item.name} key={item.name}><div className="solution-icon"><Icon size={24} /></div><h3>{item.name}</h3><p>{item.text}</p><div className="solution-tags">{item.tags.map((tag) => <span key={tag}>{tag}</span>)}</div><button onClick={() => openQuote(item.name)}>Quero esta solução <ArrowRight size={16} /></button></article>;
               })}
             </div>
           </div>
@@ -327,10 +383,41 @@ export default function LandingPage() {
       </main>
 
       <footer className="footer" id="contato">
-        <div className="container footer-grid"><div><Logo inverse /><p>Desenvolvimento de software sob demanda, automações e integrações para pequenas e médias empresas.</p></div><div><h3>Navegação</h3><a href="#solucoes">Soluções</a><a href="#segmentos">Segmentos</a><a href="#metodologia">Como funciona</a><a href="#sobre">Sobre</a></div><div><h3>Contato</h3><a href="https://www.instagram.com/mcatechsistemas/" target="_blank" rel="noreferrer">Instagram</a><span>São Carlos — SP</span><span>Atendimento remoto em todo o Brasil</span></div><div><h3>Legal</h3><a href="#politica" id="politica">Política de privacidade</a><span>© {new Date().getFullYear()} MCA TECH</span></div></div>
+        <div className="container footer-grid"><div><Logo inverse /><p>Desenvolvimento de software sob demanda, automações e integrações para pequenas e médias empresas.</p></div><div><h3>Navegação</h3><a href="#solucoes">Soluções</a><a href="#segmentos">Segmentos</a><a href="#metodologia">Como funciona</a><a href="#sobre">Sobre</a></div><div><h3>Contato</h3><a href="https://www.instagram.com/mcatechsistemas/" target="_blank" rel="noreferrer" onClick={() => trackContact("Instagram")}>Instagram</a><span>São Carlos — SP</span><span>Atendimento remoto em todo o Brasil</span></div><div><h3>Privacidade</h3><button className="footer-action" onClick={() => setPrivacyOpen(true)}>Política de privacidade</button><button className="footer-action" onClick={openCookieSettings}>Gerenciar cookies</button><span>© {new Date().getFullYear()} MCA TECH</span></div></div>
       </footer>
 
-      {formOpen && <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Solicitar proposta"><button className="modal-close" onClick={() => setFormOpen(false)} aria-label="Fechar"><X size={20} /></button><div className="modal-panel"><div className="modal-intro"><span>Solicitar proposta</span><h2>Conte sobre a sua necessidade.</h2><p>Preencha as informações para que possamos avaliar o projeto.</p></div><LeadForm initialSolution={solution} openNonce={openNonce} onClose={() => setFormOpen(false)} /></div></div>}
+      {formOpen && <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Solicitar proposta"><button className="modal-close" onClick={() => setFormOpen(false)} aria-label="Fechar"><X size={20} /></button><div className="modal-panel"><div className="modal-intro"><span>Solicitar proposta</span><h2>Conte sobre a sua necessidade.</h2><p>Preencha as informações para que possamos avaliar o projeto.</p></div><LeadForm initialSolution={solution} openNonce={openNonce} onClose={() => setFormOpen(false)} onOpenPrivacy={() => setPrivacyOpen(true)} /></div></div>}
+
+      {!consent && <div className="consent-banner" role="region" aria-label="Preferências de cookies">
+        <div><strong>Sua privacidade importa</strong><p>Usamos armazenamento necessário para o funcionamento do site. Com sua autorização, o Pixel da Meta mede campanhas de marketing. A categoria analítica está preparada, mas nenhuma ferramenta analítica está ativa atualmente.</p>{consentError && <p className="consent-error" role="alert">{consentError}</p>}<button className="consent-text-button" onClick={() => setPrivacyOpen(true)}>Leia a política de privacidade</button></div>
+        <div className="consent-actions">
+          <button className="consent-button consent-secondary" onClick={() => updateConsent({ analytics: false, marketing: false })}>Recusar opcionais</button>
+          <button className="consent-button consent-secondary" onClick={openCookieSettings}>Preferências</button>
+          <button className="consent-button consent-primary" onClick={() => updateConsent({ analytics: true, marketing: true })}>Aceitar todos</button>
+        </div>
+      </div>}
+
+      {cookieSettingsOpen && <div className="modal-backdrop consent-backdrop" role="dialog" aria-modal="true" aria-label="Preferências de cookies">
+        <div className="consent-modal"><button className="modal-close" onClick={() => setCookieSettingsOpen(false)} aria-label="Fechar"><X size={20} /></button>
+          <span className="consent-kicker">Preferências de privacidade</span><h2>Escolha como podemos usar cookies.</h2>
+          <p>Cookies necessários ficam ativos para o funcionamento básico. As categorias opcionais só são habilitadas com sua autorização.</p>
+          <div className="consent-option"><div><strong>Necessários</strong><small>Funcionamento e segurança do site.</small></div><span className="consent-required">Sempre ativos</span></div>
+          <label className="consent-option"><div><strong>Analíticos</strong><small>Categoria preparada; nenhum fornecedor está ativo atualmente.</small></div><input type="checkbox" checked={draftConsent.analytics} onChange={(event) => setDraftConsent((current) => ({ ...current, analytics: event.target.checked }))} /></label>
+          <label className="consent-option"><div><strong>Marketing</strong><small>Pixel da Meta e mensuração de anúncios.</small></div><input type="checkbox" checked={draftConsent.marketing} onChange={(event) => setDraftConsent((current) => ({ ...current, marketing: event.target.checked }))} /></label>
+          {consentError && <p className="consent-error" role="alert">{consentError}</p>}<button className="button button-primary consent-save" onClick={() => updateConsent(draftConsent)}>Salvar preferências</button>
+        </div>
+      </div>}
+
+      {privacyOpen && <div className="modal-backdrop consent-backdrop" role="dialog" aria-modal="true" aria-label="Política de privacidade">
+        <div className="consent-modal privacy-modal"><button className="modal-close" onClick={() => setPrivacyOpen(false)} aria-label="Fechar"><X size={20} /></button>
+          <span className="consent-kicker">Privacidade e dados</span><h2>Política de privacidade</h2>
+          <p>Os dados enviados pelo formulário são usados pela MCA TECH para avaliar e responder à solicitação comercial. A solicitação só é registrada após o envio bem-sucedido e pode ser consultada pela equipe autorizada.</p>
+          <p>Com consentimento de marketing, este site carrega o Meta Pixel (ID 2393139811462030) para medir visualizações de página, visualizações de soluções, cliques em contato, início do formulário e solicitações enviadas. O Pixel não recebe nome, telefone, e-mail, orçamento ou descrição do projeto como parâmetros de evento.</p>
+          <p>Parâmetros de campanha (UTMs e fbclid) são preservados na sessão e associados ao lead somente quando o consentimento de marketing está ativo. Sem esse consentimento, não são armazenados para atribuição.</p>
+          <p>Você pode alterar ou retirar suas preferências a qualquer momento em “Gerenciar cookies” no rodapé. A política e os procedimentos devem ser revisados pela MCA TECH antes da publicação definitiva.</p>
+          <button className="button button-secondary" onClick={() => { setPrivacyOpen(false); openCookieSettings(); }}>Gerenciar preferências</button>
+        </div>
+      </div>}
     </div>
   );
 }

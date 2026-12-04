@@ -1,4 +1,5 @@
 import "./index.css";
+import "./tracking.css";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import LandingPage from "./LandingPage";

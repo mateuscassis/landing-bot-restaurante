@@ -45,7 +45,18 @@ Acesse `/admin`. O painel usa Supabase Auth e RLS para restringir o acesso aos u
 
 ## SEO e marketing
 
-O projeto inclui metadata, dados estruturados, `robots.txt` e `sitemap.xml`. Meta Pixel, GA4 e outras integrações devem ser configuradas somente após definir credenciais e consentimento aplicável.
+O projeto inclui metadata, dados estruturados, `robots.txt` e `sitemap.xml`.
+
+### Meta Pixel e consentimento
+
+- Configure `VITE_META_PIXEL_ID=2393139811462030` no ambiente **Production** do Vercel. O Pixel só inicializa em builds de produção, nunca em desenvolvimento ou em `/admin`.
+- O Pixel e os eventos só são carregados após consentimento da categoria Marketing. Nenhum `noscript` contorna essa escolha.
+- PageView é enviado uma vez por rota pública carregada. ViewContent ocorre quando cada card de solução entra em vista; Contact no clique do Instagram; FormStart no primeiro foco do formulário; Lead somente após confirmação de gravação pelo backend.
+- Os eventos não incluem dados pessoais. O `event_id` associado ao lead é retornado ao navegador e enviado como `eventID` do evento Lead, preparado para deduplicação futura com CAPI. CAPI não está ativada.
+- UTMs e `fbclid` são guardados apenas na sessão do navegador após consentimento de Marketing e associados ao lead com esse consentimento. O painel mostra a origem e campanha.
+- A categoria Analíticos está disponível no controle de consentimento, mas nenhum fornecedor analítico está ativo no momento.
+- A política de privacidade e a operação de consentimento precisam de revisão jurídica antes do lançamento.
+- Antes de publicar esta versão, execute `supabase/migrations/202612040004_meta_attribution.sql` no SQL Editor para adicionar `fbclid` e `meta_event_id` ao banco existente.
 
 ## Build
 
