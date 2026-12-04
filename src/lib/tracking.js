@@ -1,6 +1,7 @@
 const CONSENT_KEY = "mca-cookie-consent-v1";
 const ATTRIBUTION_KEY = "mca-campaign-attribution-v1";
-const META_PIXEL_ID = (import.meta.env.VITE_META_PIXEL_ID || "").trim();
+const DEFAULT_META_PIXEL_ID = "2393139811462030";
+const META_PIXEL_ID = (import.meta.env.VITE_META_PIXEL_ID || DEFAULT_META_PIXEL_ID).trim();
 
 const EMPTY_ATTRIBUTION = {
   utmSource: "",
@@ -116,6 +117,7 @@ export function syncMetaPixel(consent) {
     if (pixelInitialized && marketingConsent && fbq) {
       fbq("consent", "revoke");
       window.__mcaMetaLastPageView = null;
+      window.__mcaMetaConsentRevoked = true;
       viewedContents.clear();
     }
     marketingConsent = false;
@@ -133,8 +135,10 @@ export function syncMetaPixel(consent) {
     return;
   }
 
-  if (fbq && !marketingConsent) {
+  if (fbq && window.__mcaMetaConsentRevoked) {
     fbq("consent", "grant");
+    window.__mcaMetaConsentRevoked = false;
+    window.__mcaMetaLastPageView = null;
     trackPageView();
     return;
   }

@@ -148,7 +148,8 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose, onOpenPrivacy 
     }
     setStatus("loading");
     setError("");
-    const attribution = hasMarketingConsent() ? captureCampaignAttribution() : {};
+    const marketingAllowed = hasMarketingConsent();
+    const attribution = marketingAllowed ? captureCampaignAttribution() : {};
     try {
       const response = await fetch("/api/leads", {
         method: "POST",
@@ -156,6 +157,7 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose, onOpenPrivacy 
         body: JSON.stringify({
           ...form,
           ...attribution,
+          marketingConsent: marketingAllowed,
           landingPage: window.location.pathname,
           source: attribution.utmSource || attribution.fbclid ? "campaign" : "landing_page",
         }),
