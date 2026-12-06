@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
+import "./admin.css";
 import { createClient } from "@supabase/supabase-js";
-import { BarChart3, Kanban, LogOut, Search, Users } from "lucide-react";
+import { BarChart3, Kanban, LogOut, Search, Trash2, Users } from "lucide-react";
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL || "").trim();
 const supabaseKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || "").trim();
@@ -47,9 +48,20 @@ export default function AdminApp() {
     if (!updateError) setLeads((current) => current.map((item) => item.id === lead.id ? { ...item, status } : item));
   };
 
+  const deleteLead = async (lead) => {
+    if (!window.confirm(`Excluir o lead de ${lead.company_name}? Esta ação não pode ser desfeita.`)) return;
+    setError("");
+    const { error: deleteError } = await supabase.from("leads").delete().eq("id", lead.id);
+    if (deleteError) {
+      setError("Não foi possível excluir o lead. Verifique as permissões e tente novamente.");
+      return;
+    }
+    setLeads((current) => current.filter((item) => item.id !== lead.id));
+  };
+
   const filtered = useMemo(() => {
     const term = search.toLowerCase();
-    return leads.filter((lead) => [lead.name, lead.company_name, lead.phone, lead.business_segment].some((value) => String(value || "").toLowerCase().includes(term)));
+    return leads.filter((lead) => [lead.name, lead.company_name, lead.phone, lead.email, lead.business_segment, lead.service_interest, lead.budget_range].some((value) => String(value || "").toLowerCase().includes(term)));
   }, [leads, search]);
 
   if (loading) return <div className="admin-login"><p>Carregando painel...</p></div>;
@@ -83,7 +95,7 @@ export default function AdminApp() {
         <header><div><span>Painel comercial</span><h1>{view === "dashboard" ? "Visão geral" : view === "leads" ? "Leads" : "Pipeline"}</h1></div><label className="admin-search"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar lead" /></label></header>
         {error && <p className="admin-error">{error}</p>}
         {view === "dashboard" && <div className="admin-kpis"><article><span>Total de leads</span><strong>{leads.length}</strong></article><article><span>Leads quentes</span><strong>{hot}</strong></article><article><span>Em proposta</span><strong>{proposals}</strong></article><article><span>Fechados</span><strong>{won}</strong></article></div>}
-        {(view === "dashboard" || view === "leads") && <div className="admin-table-wrap"><table><thead><tr><th>Empresa</th><th>Responsável</th><th>Segmento</th><th>Origem / campanha</th><th>Classificação</th><th>Status</th><th>Score</th></tr></thead><tbody>{filtered.map((lead) => <tr key={lead.id}><td>{lead.company_name}</td><td>{lead.name}<small>{lead.phone}</small></td><td>{lead.business_segment}</td><td>{lead.utm_campaign || lead.utm_source ? <>{lead.utm_campaign || lead.utm_source}<small>{[lead.utm_source, lead.utm_medium, lead.utm_content].filter(Boolean).join(" / ")}</small></> : lead.fbclid ? "Meta Ads (fbclid)" : lead.source || "—"}</td><td><b className={`qualification ${lead.qualification}`}>{lead.qualification}</b></td><td><select value={lead.status} onChange={(e) => updateStatus(lead, e.target.value)}>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select></td><td>{lead.score}</td></tr>)}</tbody></table>{!filtered.length && <p className="admin-empty">Nenhum lead encontrado.</p>}</div>}
+        {(view === "dashboard" || view === "leads") && <div className="admin-table-wrap"><table><thead><tr><th>Empresa</th><th>Responsável</th><th>Segmento</th><th>Solução</th><th>Investimento</th><th>Prazo</th><th>Origem / campanha</th><th>Classificação</th><th>Status</th><th>Score</th><th>Ações</th></tr></thead><tbody>{filtered.map((lead) => <tr key={lead.id}><td>{lead.company_name}<details className="lead-details"><summary>Respostas</summary><dl><dt>Cargo</dt><dd>{lead.role || "—"}</dd><dt>E-mail</dt><dd>{lead.email || "—"}</dd><dt>Usuários</dt><dd>{lead.estimated_users || "—"}</dd><dt>Problema</dt><dd>{lead.problem_description || "—"}</dd><dt>Processo atual</dt><dd>{lead.current_process || "—"}</dd><dt>Sistema existente</dt><dd>{lead.existing_system || "—"}</dd></dl></details></td><td>{lead.name}<small>{lead.phone}{lead.email && <>{lead.phone ? " · " : ""}{lead.email}</>}</small></td><td>{lead.business_segment}</td><td>{lead.service_interest || "—"}</td><td>{lead.budget_range || "—"}</td><td>{lead.expected_timeline || "—"}</td><td>{lead.utm_campaign || lead.utm_source ? <>{lead.utm_campaign || lead.utm_source}<small>{[lead.utm_source, lead.utm_medium, lead.utm_content].filter(Boolean).join(" / ")}</small></> : lead.fbclid ? "Meta Ads (fbclid)" : lead.source || "—"}</td><td><b className={`qualification ${lead.qualification}`}>{lead.qualification}</b></td><td><select value={lead.status} onChange={(e) => updateStatus(lead, e.target.value)}>{stages.map((stage) => <option key={stage}>{stage}</option>)}</select></td><td>{lead.score}</td><td><button type="button" className="admin-delete" onClick={() => deleteLead(lead)} aria-label={`Excluir lead de ${lead.company_name}`} title="Excluir lead"><Trash2 size={16} /><span>Excluir</span></button></td></tr>)}</tbody></table>{!filtered.length && <p className="admin-empty">Nenhum lead encontrado.</p>}</div>}
         {view === "pipeline" && <div className="kanban">{stages.map((stage) => <section key={stage}><h2>{stage}<span>{leads.filter((lead) => lead.status === stage).length}</span></h2>{leads.filter((lead) => lead.status === stage).map((lead) => <article key={lead.id}><strong>{lead.company_name}</strong><p>{lead.name}</p><button onClick={() => { const index = stages.indexOf(stage); if (index < stages.length - 1) updateStatus(lead, stages[index + 1]); }}>Avançar</button></article>)}</section>)}</div>}
       </section>
     </main>
