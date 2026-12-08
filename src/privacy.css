@@ -1,0 +1,28 @@
+.privacy-page{padding-top:78px;background:#050D1B;min-height:70vh}
+.privacy-hero{padding:72px 0 54px;background:linear-gradient(135deg,#050D1B,#102440);border-bottom:1px solid rgba(56,189,248,.16)}
+.privacy-eyebrow{display:block;color:#00C8FF;font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}
+.privacy-hero h1{max-width:760px;margin:16px 0 12px;color:#fff;font-family:"Montserrat",sans-serif;font-size:clamp(34px,5vw,54px);line-height:1.12;letter-spacing:-1.8px}
+.privacy-hero p{max-width:680px;margin:0;color:#bdcce0;font-size:16px;line-height:1.75}
+.privacy-updated{display:block;margin-top:22px;color:#91a9c1;font-size:12px}
+.privacy-layout{display:grid;grid-template-columns:230px minmax(0,1fr);align-items:start;gap:64px;padding-top:56px;padding-bottom:90px}
+.privacy-toc{position:sticky;top:96px;display:flex;flex-direction:column;gap:12px;padding:20px;border:1px solid #28415A;border-radius:10px;background:rgba(16,36,64,.55)}
+.privacy-toc strong{margin-bottom:4px;color:#fff;font-family:"Montserrat",sans-serif;font-size:13px}
+.privacy-toc a{color:#a9c0d5;font-size:12px;line-height:1.5}
+.privacy-toc a:hover,.privacy-content a{color:#00C8FF}
+.privacy-content{max-width:790px;color:#c4d2df}
+.privacy-content .privacy-intro{margin:0 0 34px;padding:20px 22px;border-left:2px solid #007BFF;background:rgba(16,36,64,.48);color:#e1ebf4;font-size:15px;line-height:1.8}
+.privacy-content section{scroll-margin-top:94px;margin-top:34px}
+.privacy-content h2{margin:0 0 14px;color:#fff;font-family:"Montserrat",sans-serif;font-size:20px;line-height:1.4}
+.privacy-content p,.privacy-content li{font-size:14px;line-height:1.85}
+.privacy-content p{margin:0 0 14px}
+.privacy-content ul{display:grid;gap:8px;margin:0 0 18px;padding-left:22px}
+.privacy-content li::marker{color:#00C8FF}
+.privacy-content a{display:inline-flex;align-items:center;gap:3px;text-decoration:underline;text-underline-offset:3px}
+.privacy-content code{color:#d8f3ff;font-size:.92em}
+.privacy-preferences{display:inline-flex;align-items:center;gap:9px;margin-top:5px;padding:11px 14px;border:1px solid rgba(0,200,255,.4);border-radius:7px;background:rgba(0,123,255,.1);color:#e8f7ff;font-size:13px;font-weight:700;cursor:pointer}
+.privacy-preferences:hover{border-color:#00C8FF;background:rgba(0,123,255,.18)}
+.privacy-pending{margin-top:42px;padding:20px 22px;border:1px solid rgba(0,200,255,.28);border-radius:9px;background:rgba(0,123,255,.07)}
+.privacy-pending strong{color:#fff;font-family:"Montserrat",sans-serif;font-size:14px}
+.privacy-pending p{margin:8px 0 0;color:#b8cbdc;font-size:13px;line-height:1.75}
+@media(max-width:900px){.privacy-layout{grid-template-columns:1fr;gap:28px;padding-top:36px}.privacy-toc{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 18px}.privacy-toc strong{grid-column:1/-1}}
+@media(max-width:600px){.privacy-page{padding-top:68px}.privacy-hero{padding:54px 0 38px}.privacy-hero p{font-size:14px}.privacy-layout{padding-bottom:64px}.privacy-toc{padding:16px}.privacy-toc a{font-size:11px}.privacy-content .privacy-intro{padding:16px;font-size:14px}.privacy-content h2{font-size:18px}.privacy-content p,.privacy-content li{font-size:13px}}

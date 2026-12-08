@@ -8,6 +8,7 @@ import {
   captureCampaignAttribution, hasMarketingConsent, persistConsent, readConsent,
   syncMetaPixel, trackContact, trackFormStart, trackLead, trackViewContent,
 } from "./lib/tracking";
+import PrivacyPolicy from "./PrivacyPolicy";
 
 const solutions = [
   { name: "MCA Gestão", icon: BriefcaseBusiness, text: "Controle vendas, estoque, finanças, clientes e indicadores em um único sistema.", tags: ["Vendas", "Estoque", "Relatórios"] },
@@ -36,16 +37,16 @@ const faqs = [
   ["Preciso ter conhecimento técnico?", "Não. A equipe acompanha a descoberta das necessidades e explica as decisões em linguagem acessível."],
 ];
 
-function Logo({ inverse = false }) {
+function Logo({ inverse = false, href = "#inicio" }) {
   return (
-    <a className={`brand ${inverse ? "brand-inverse" : ""}`} href="#inicio" aria-label="MCA TECH — início">
+    <a className={`brand ${inverse ? "brand-inverse" : ""}`} href={href} aria-label="MCA TECH — início">
       <span className="brand-mark">MCA</span>
       <span className="brand-sub">TECH</span>
     </a>
   );
 }
 
-function Header({ onQuote }) {
+function Header({ onQuote, isPrivacyPage }) {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -58,9 +59,9 @@ function Header({ onQuote }) {
   return (
     <header className={`header ${scrolled ? "header-scrolled" : ""}`}>
       <div className="container nav">
-        <Logo />
+        <Logo href={isPrivacyPage ? "/" : "#inicio"} />
         <nav className={open ? "nav-links nav-open" : "nav-links"} aria-label="Navegação principal">
-          {links.map(([label, id]) => <a key={id} href={`#${id}`} onClick={() => setOpen(false)}>{label}</a>)}
+          {links.map(([label, id]) => <a key={id} href={isPrivacyPage ? `/#${id}` : `#${id}`} onClick={() => setOpen(false)}>{label}</a>)}
           <button className="nav-quote" onClick={() => { setOpen(false); onQuote(); }}>Solicitar proposta</button>
         </nav>
         <button className="menu-button" onClick={() => setOpen(!open)} aria-label={open ? "Fechar menu" : "Abrir menu"}>
@@ -106,7 +107,7 @@ function InterfacePreview() {
   );
 }
 
-function LeadForm({ initialSolution = "", openNonce = 0, onClose, onOpenPrivacy }) {
+function LeadForm({ initialSolution = "", openNonce = 0, onClose }) {
   const [step, setStep] = useState(1);
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
@@ -223,7 +224,7 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose, onOpenPrivacy 
             <label>Investimento previsto<select value={form.budgetRange} onChange={(e) => update("budgetRange", e.target.value)}><option value="">Selecione</option><option>Até R$ 1.000</option><option>R$ 1.000 a R$ 3.000</option><option>R$ 3.000 a R$ 5.000</option><option>R$ 5.000 a R$ 10.000</option><option>Acima de R$ 10.000</option><option>Ainda preciso de orientação</option></select></label>
             <label>Prazo pretendido<select value={form.expectedTimeline} onChange={(e) => update("expectedTimeline", e.target.value)}><option value="">Selecione</option><option>Imediatamente</option><option>Nos próximos 30 dias</option><option>Nos próximos 3 meses</option><option>Ainda estou pesquisando</option></select></label>
           </div>
-          <label className="privacy"><input type="checkbox" checked={form.privacy} onChange={(e) => update("privacy", e.target.checked)} /><span>Autorizo o uso destes dados para contato comercial pela MCA TECH. <button type="button" className="inline-policy" onClick={onOpenPrivacy}>Política de privacidade</button>.</span></label>
+          <label className="privacy"><input type="checkbox" checked={form.privacy} onChange={(e) => update("privacy", e.target.checked)} /><span>Autorizo o uso destes dados para contato comercial pela MCA TECH. <a className="inline-policy" href="/privacidade">Política de privacidade</a>.</span></label>
         </div>
       )}
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -236,15 +237,31 @@ function LeadForm({ initialSolution = "", openNonce = 0, onClose, onOpenPrivacy 
 }
 
 export default function LandingPage() {
+  const isPrivacyPage = window.location.pathname === "/privacidade" || window.location.pathname === "/privacidade/";
   const [formOpen, setFormOpen] = useState(false);
   const [solution, setSolution] = useState("");
   const [openNonce, setOpenNonce] = useState(0);
   const [consent, setConsent] = useState(() => readConsent());
   const [cookieSettingsOpen, setCookieSettingsOpen] = useState(false);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [consentError, setConsentError] = useState("");
   const [draftConsent, setDraftConsent] = useState({ analytics: false, marketing: false });
   const openQuote = (selected = "") => { setSolution(selected); setOpenNonce((n) => n + 1); setFormOpen(true); };
+  useEffect(() => {
+    if (!isPrivacyPage) return undefined;
+    const description = document.querySelector('meta[name="description"]');
+    const canonical = document.querySelector('link[rel="canonical"]');
+    const originalTitle = document.title;
+    const originalDescription = description?.content;
+    const originalCanonical = canonical?.href;
+    document.title = "Política de Privacidade | MCA TECH";
+    if (description) description.content = "Saiba como a MCA TECH coleta, utiliza e protege dados pessoais em solicitações comerciais, formulários e campanhas, conforme a LGPD.";
+    if (canonical) canonical.href = "https://menubot.app.br/privacidade";
+    return () => {
+      document.title = originalTitle;
+      if (description && originalDescription !== undefined) description.content = originalDescription;
+      if (canonical && originalCanonical) canonical.href = originalCanonical;
+    };
+  }, [isPrivacyPage]);
   useEffect(() => {
     document.body.classList.toggle("modal-open", formOpen);
     return () => document.body.classList.remove("modal-open");
@@ -292,8 +309,8 @@ export default function LandingPage() {
 
   return (
     <div className="site">
-      <Header onQuote={() => openQuote()} />
-      <main>
+      <Header onQuote={() => openQuote()} isPrivacyPage={isPrivacyPage} />
+      <main>{isPrivacyPage ? <PrivacyPolicy onManageCookies={openCookieSettings} /> : <>
         <section className="hero" id="inicio">
           <div className="hero-grid" />
           <div className="container hero-inner">
@@ -382,16 +399,17 @@ export default function LandingPage() {
         </section>
 
         <section className="final-cta"><div className="container"><span>Pronto para transformar processos?</span><h2>Vamos desenvolver a solução que sua empresa precisa?</h2><p>Conte sobre seu negócio e descubra como a tecnologia pode melhorar seus processos.</p><button className="button button-primary" onClick={() => openQuote()}>Solicitar proposta personalizada <ArrowRight size={18} /></button></div></section>
+      </>}
       </main>
 
       <footer className="footer" id="contato">
-        <div className="container footer-grid"><div><Logo inverse /><p>Desenvolvimento de software sob demanda, automações e integrações para pequenas e médias empresas.</p></div><div><h3>Navegação</h3><a href="#solucoes">Soluções</a><a href="#segmentos">Segmentos</a><a href="#metodologia">Como funciona</a><a href="#sobre">Sobre</a></div><div><h3>Contato</h3><a href="https://www.instagram.com/mcatechsistemas/" target="_blank" rel="noreferrer" onClick={() => trackContact("Instagram")}>Instagram</a><span>São Carlos — SP</span><span>Atendimento remoto em todo o Brasil</span></div><div><h3>Privacidade</h3><button className="footer-action" onClick={() => setPrivacyOpen(true)}>Política de privacidade</button><button className="footer-action" onClick={openCookieSettings}>Gerenciar cookies</button><span>© {new Date().getFullYear()} MCA TECH</span></div></div>
+        <div className="container footer-grid"><div><Logo inverse href={isPrivacyPage ? "/" : "#inicio"} /><p>Desenvolvimento de software sob demanda, automações e integrações para pequenas e médias empresas.</p></div><div><h3>Navegação</h3><a href={isPrivacyPage ? "/#solucoes" : "#solucoes"}>Soluções</a><a href={isPrivacyPage ? "/#segmentos" : "#segmentos"}>Segmentos</a><a href={isPrivacyPage ? "/#metodologia" : "#metodologia"}>Como funciona</a><a href={isPrivacyPage ? "/#sobre" : "#sobre"}>Sobre</a></div><div><h3>Contato</h3><a href="https://www.instagram.com/mcatechsistemas/" target="_blank" rel="noreferrer" onClick={() => trackContact("Instagram")}>Instagram</a><span>São Carlos — SP</span><span>Atendimento remoto em todo o Brasil</span></div><div><h3>Privacidade</h3><a className="footer-action" href="/privacidade">Política de Privacidade</a><button className="footer-action" onClick={openCookieSettings}>Gerenciar cookies</button><span>© {new Date().getFullYear()} MCA TECH</span></div></div>
       </footer>
 
-      {formOpen && <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Solicitar proposta"><button className="modal-close" onClick={() => setFormOpen(false)} aria-label="Fechar"><X size={20} /></button><div className="modal-panel"><div className="modal-intro"><span>Solicitar proposta</span><h2>Conte sobre a sua necessidade.</h2><p>Preencha as informações para que possamos avaliar o projeto.</p></div><LeadForm initialSolution={solution} openNonce={openNonce} onClose={() => setFormOpen(false)} onOpenPrivacy={() => setPrivacyOpen(true)} /></div></div>}
+      {formOpen && <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label="Solicitar proposta"><button className="modal-close" onClick={() => setFormOpen(false)} aria-label="Fechar"><X size={20} /></button><div className="modal-panel"><div className="modal-intro"><span>Solicitar proposta</span><h2>Conte sobre a sua necessidade.</h2><p>Preencha as informações para que possamos avaliar o projeto.</p></div><LeadForm initialSolution={solution} openNonce={openNonce} onClose={() => setFormOpen(false)} /></div></div>}
 
       {!consent && <div className="consent-banner" role="region" aria-label="Preferências de cookies">
-        <div><strong>Sua privacidade importa</strong><p>Usamos armazenamento necessário para o funcionamento do site. Com sua autorização, o Pixel da Meta mede campanhas de marketing. A categoria analítica está preparada, mas nenhuma ferramenta analítica está ativa atualmente.</p>{consentError && <p className="consent-error" role="alert">{consentError}</p>}<button className="consent-text-button" onClick={() => setPrivacyOpen(true)}>Leia a política de privacidade</button></div>
+        <div><strong>Sua privacidade importa</strong><p>Suas preferências são armazenadas neste navegador. Com sua autorização, o Pixel da Meta mede campanhas de marketing. A categoria analítica está preparada, mas nenhuma ferramenta analítica está ativa atualmente.</p>{consentError && <p className="consent-error" role="alert">{consentError}</p>}<a className="consent-text-button" href="/privacidade">Leia a política de privacidade</a></div>
         <div className="consent-actions">
           <button className="consent-button consent-secondary" onClick={() => updateConsent({ analytics: false, marketing: false })}>Recusar opcionais</button>
           <button className="consent-button consent-secondary" onClick={openCookieSettings}>Preferências</button>
@@ -401,25 +419,15 @@ export default function LandingPage() {
 
       {cookieSettingsOpen && <div className="modal-backdrop consent-backdrop" role="dialog" aria-modal="true" aria-label="Preferências de cookies">
         <div className="consent-modal"><button className="modal-close" onClick={() => setCookieSettingsOpen(false)} aria-label="Fechar"><X size={20} /></button>
-          <span className="consent-kicker">Preferências de privacidade</span><h2>Escolha como podemos usar cookies.</h2>
-          <p>Cookies necessários ficam ativos para o funcionamento básico. As categorias opcionais só são habilitadas com sua autorização.</p>
-          <div className="consent-option"><div><strong>Necessários</strong><small>Funcionamento e segurança do site.</small></div><span className="consent-required">Sempre ativos</span></div>
+          <span className="consent-kicker">Preferências de privacidade</span><h2>Escolha suas preferências.</h2>
+          <p>O armazenamento local mantém a escolha feita neste navegador. As categorias opcionais só são habilitadas com sua autorização.</p>
+          <div className="consent-option"><div><strong>Necessários</strong><small>Armazenamento das preferências neste navegador.</small></div><span className="consent-required">Sempre ativos</span></div>
           <label className="consent-option"><div><strong>Analíticos</strong><small>Categoria preparada; nenhum fornecedor está ativo atualmente.</small></div><input type="checkbox" checked={draftConsent.analytics} onChange={(event) => setDraftConsent((current) => ({ ...current, analytics: event.target.checked }))} /></label>
           <label className="consent-option"><div><strong>Marketing</strong><small>Pixel da Meta e mensuração de anúncios.</small></div><input type="checkbox" checked={draftConsent.marketing} onChange={(event) => setDraftConsent((current) => ({ ...current, marketing: event.target.checked }))} /></label>
           {consentError && <p className="consent-error" role="alert">{consentError}</p>}<button className="button button-primary consent-save" onClick={() => updateConsent(draftConsent)}>Salvar preferências</button>
         </div>
       </div>}
 
-      {privacyOpen && <div className="modal-backdrop consent-backdrop" role="dialog" aria-modal="true" aria-label="Política de privacidade">
-        <div className="consent-modal privacy-modal"><button className="modal-close" onClick={() => setPrivacyOpen(false)} aria-label="Fechar"><X size={20} /></button>
-          <span className="consent-kicker">Privacidade e dados</span><h2>Política de privacidade</h2>
-          <p>Os dados enviados pelo formulário são usados pela MCA TECH para avaliar e responder à solicitação comercial. A solicitação só é registrada após o envio bem-sucedido e pode ser consultada pela equipe autorizada.</p>
-          <p>Com consentimento de marketing, este site carrega o Meta Pixel (ID 2393139811462030) para medir visualizações de página, visualizações de soluções, cliques em contato, início do formulário e solicitações enviadas. O Pixel não recebe nome, telefone, e-mail, orçamento ou descrição do projeto como parâmetros de evento.</p>
-          <p>Parâmetros de campanha (UTMs e fbclid) são preservados na sessão e associados ao lead somente quando o consentimento de marketing está ativo. Sem esse consentimento, não são armazenados para atribuição.</p>
-          <p>Você pode alterar ou retirar suas preferências a qualquer momento em “Gerenciar cookies” no rodapé. A política e os procedimentos devem ser revisados pela MCA TECH antes da publicação definitiva.</p>
-          <button className="button button-secondary" onClick={() => { setPrivacyOpen(false); openCookieSettings(); }}>Gerenciar preferências</button>
-        </div>
-      </div>}
     </div>
   );
 }
